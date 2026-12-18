@@ -1,5 +1,9 @@
 # Rookie Knights
 
+**[Play Rookie Knights](https://ceciliaw888.github.io/rookie-knights/)**
+
+Play in your browser. No installation or account needed.
+
 A complete local-first introduction to chess for children aged 7–12. Six guided chapters take a learner from finding a square to delivering a legal checkmate. A quiet, editorial chess-club identity uses warm paper, charcoal, green, custom SVG artwork and local system fonts.
 
 ## Run locally
