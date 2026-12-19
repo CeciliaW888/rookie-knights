@@ -57,32 +57,52 @@ function order(moves: Move[]): Move[] {
 
 type Search = { nodes: number; deadline: number; stopped: boolean };
 
+// Capture search at the end of the main search, so positions are judged after the
+// exchanges settle. A side in check cannot "stand pat": it must answer the check.
 function quiesce(
   game: Chess,
   alpha: number,
   beta: number,
   depth: number,
+  ply: number,
   s: Search,
 ): number {
   if ((++s.nodes & 255) === 0 && performance.now() > s.deadline)
     s.stopped = true;
   if (s.stopped) return 0;
+  const moves = game.moves({ verbose: true });
+  const inCheck = game.inCheck();
+  if (!moves.length) return inCheck ? -MATE + ply : 0;
+  if (inCheck && depth > 0) {
+    for (const move of order(moves)) {
+      game.move(move.san);
+      const score = -quiesce(game, -beta, -alpha, depth - 1, ply + 1, s);
+      game.undo();
+      if (score >= beta) return beta;
+      if (score > alpha) alpha = score;
+    }
+    return alpha;
+  }
   const stand = evaluate(game);
   if (stand >= beta) return beta;
   if (stand > alpha) alpha = stand;
   if (depth === 0) return alpha;
-  const captures = order(
-    game.moves({ verbose: true }).filter((m) => m.captured || m.promotion),
-  );
-  for (const move of captures) {
+  for (const move of order(moves.filter((m) => m.captured || m.promotion))) {
     game.move(move.san);
-    const score = -quiesce(game, -beta, -alpha, depth - 1, s);
+    const score = -quiesce(game, -beta, -alpha, depth - 1, ply + 1, s);
     game.undo();
     if (score >= beta) return beta;
     if (score > alpha) alpha = score;
   }
   return alpha;
 }
+
+// Exposed for tests: the capture-search score for the side to move.
+export function quiescenceScore(fen: string): number {
+  const s: Search = { nodes: 0, deadline: Infinity, stopped: false };
+  return quiesce(new Chess(fen), -MATE, MATE, 4, 0, s);
+}
+export { MATE };
 
 function negamax(
   game: Chess,
@@ -97,7 +117,7 @@ function negamax(
   if (s.stopped) return 0;
   const moves = game.moves({ verbose: true });
   if (!moves.length) return game.inCheck() ? -MATE + ply : 0;
-  if (depth === 0) return quiesce(game, alpha, beta, 4, s);
+  if (depth === 0) return quiesce(game, alpha, beta, 4, ply, s);
   for (const move of order(moves)) {
     game.move(move.san);
     const score = -negamax(game, depth - 1, -beta, -alpha, ply + 1, s);

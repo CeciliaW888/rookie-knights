@@ -1,6 +1,6 @@
 import { Chess } from "chess.js";
 import { describe, expect, it } from "vitest";
-import { chooseMove, LEVELS } from "./engine";
+import { chooseMove, LEVELS, MATE, quiescenceScore } from "./engine";
 
 const steady = () => 0.5;
 const isLegal = (fen: string, move: ReturnType<typeof chooseMove>) => {
@@ -59,5 +59,13 @@ describe("computer opponent", () => {
       steady,
     );
     expect(performance.now() - started).toBeLessThan(2000);
+  });
+  it("scores checkmate as mate, not material, at the end of the search", () => {
+    expect(quiescenceScore("7k/6Q1/6K1/8/8/8/8/8 b - - 0 1")).toBe(-MATE);
+  });
+  it("makes a side in check answer the check instead of standing pat", () => {
+    // Black is up a queen for a knight, but the knight checks the king and forks the
+    // queen: Black must move the king and lose the queen, so the score is not good.
+    expect(quiescenceScore("q3k3/2N5/8/8/8/8/8/4K3 b - - 0 1")).toBeLessThan(0);
   });
 });
