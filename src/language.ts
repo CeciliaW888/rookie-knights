@@ -20,12 +20,16 @@ function isLang(value: unknown): value is Lang {
 }
 
 // A saved choice wins; otherwise follow the browser. Storage can be blocked, so never throw.
+// Storage is resolved inside the try: with storage blocked, reading
+// globalThis.localStorage itself throws a SecurityError.
 export function initialLang(
-  storage: Pick<Storage, "getItem"> | undefined = globalThis.localStorage,
+  storage?: Pick<Storage, "getItem">,
   browserLanguages: readonly string[] = globalThis.navigator?.languages ?? [],
 ): Lang {
   try {
-    const saved = storage?.getItem(LANG_STORAGE_KEY);
+    const saved = (storage ?? globalThis.localStorage)?.getItem(
+      LANG_STORAGE_KEY,
+    );
     if (isLang(saved)) return saved;
   } catch {
     // Fall through to the browser preference.
@@ -34,12 +38,9 @@ export function initialLang(
   return preferred.startsWith("zh") ? "zh" : "en";
 }
 
-export function saveLang(
-  lang: Lang,
-  storage: Pick<Storage, "setItem"> | undefined = globalThis.localStorage,
-) {
+export function saveLang(lang: Lang, storage?: Pick<Storage, "setItem">) {
   try {
-    storage?.setItem(LANG_STORAGE_KEY, lang);
+    (storage ?? globalThis.localStorage)?.setItem(LANG_STORAGE_KEY, lang);
   } catch {
     // The choice still applies for this visit.
   }

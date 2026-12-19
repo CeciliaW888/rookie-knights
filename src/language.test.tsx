@@ -3,7 +3,7 @@ import { Chess } from "chess.js";
 import { describe, expect, it } from "vitest";
 import App from "./App";
 import { gameStatus } from "./chess";
-import { initialLang, LANG_STORAGE_KEY } from "./language";
+import { initialLang, LANG_STORAGE_KEY, saveLang } from "./language";
 import { lessons, lessonsFor } from "./lessons";
 import { zhLessonText } from "./lessons-zh";
 import { STORAGE_KEY } from "./progress";
@@ -22,6 +22,30 @@ describe("language preference", () => {
       },
     };
     expect(initialLang(blocked, ["zh-Hans"])).toBe("zh");
+  });
+});
+
+describe("blocked storage", () => {
+  it("falls back instead of throwing when reading localStorage itself throws", () => {
+    const original = Object.getOwnPropertyDescriptor(
+      globalThis,
+      "localStorage",
+    )!;
+    Object.defineProperty(globalThis, "localStorage", {
+      configurable: true,
+      get() {
+        throw new DOMException("Storage denied", "SecurityError");
+      },
+    });
+    try {
+      expect(initialLang(undefined, ["zh-CN"])).toBe("zh");
+      expect(() => saveLang("zh")).not.toThrow();
+      render(<App />);
+      fireEvent.click(screen.getByRole("button", { name: "切换到中文" }));
+      expect(document.documentElement.lang).toBe("zh-CN");
+    } finally {
+      Object.defineProperty(globalThis, "localStorage", original);
+    }
   });
 });
 
