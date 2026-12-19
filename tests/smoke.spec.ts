@@ -399,3 +399,53 @@ test("collapsing explanations keeps the board and feedback in view on iPad portr
   expect(feedback.y).toBeLessThan(1133);
   await page.screenshot({ path: "test-results/ipad-portrait-collapsed.png" });
 });
+
+test("play the computer: it replies from a worker, undo works, Black flips the board", async ({
+  page,
+}, testInfo) => {
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  page.on("console", (m) => {
+    if (m.type() === "error") errors.push(m.text());
+  });
+  const square = (s: string) =>
+    page.getByRole("button", { name: new RegExp(`^${s},`) });
+  await page.goto("/");
+  await page.getByRole("button", { name: /Play with a friend/ }).click();
+  await page.getByRole("radio", { name: "The computer" }).check();
+  await page.getByRole("radio", { name: "Steady" }).check();
+  await expect(page.getByText("Your move (White).")).toBeVisible();
+  await square("e2").click();
+  await square("e4").click();
+  await expect(page.getByRole("status")).toContainText(
+    /The computer moved its/,
+    { timeout: 5000 },
+  );
+  await expect(page.getByText("Your move (White).")).toBeVisible();
+  await expect(page.getByText(/Playing the computer \(Steady\)/)).toBeVisible();
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= window.innerWidth,
+    ),
+  ).toBe(true);
+  await page.screenshot({
+    path: `test-results/computer-white-${testInfo.project.name}.png`,
+    fullPage: true,
+  });
+  await page.getByRole("button", { name: "Undo move" }).click();
+  await expect(square("e2")).toHaveAccessibleName("e2, White pawn");
+  await page.getByRole("radio", { name: "Black" }).check();
+  await expect(
+    page.getByRole("grid", { name: /Black at the bottom/ }),
+  ).toBeVisible();
+  await expect(page.getByRole("status")).toContainText(
+    /The computer moved its/,
+    { timeout: 5000 },
+  );
+  await expect(page.getByText("Your move (Black).")).toBeVisible();
+  await page.screenshot({
+    path: `test-results/computer-black-${testInfo.project.name}.png`,
+    fullPage: true,
+  });
+  expect(errors).toEqual([]);
+});

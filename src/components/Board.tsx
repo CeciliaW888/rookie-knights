@@ -18,6 +18,7 @@ export function Board({
   disabled = false,
   correct,
   incorrect,
+  flipped = false,
 }: {
   game: Chess;
   selected?: Square;
@@ -27,19 +28,25 @@ export function Board({
   disabled?: boolean;
   correct?: Square;
   incorrect?: Square;
+  // Black at the bottom. Keyboard movement follows what is on screen.
+  flipped?: boolean;
 }) {
   const t = useStrings();
   const [active, setActive] = useState(0);
   const refs = useRef<(HTMLButtonElement | null)[]>([]);
   return (
     <div className="board-wrap">
-      <div className="board" role="grid" aria-label={t.boardLabel}>
+      <div
+        className="board"
+        role="grid"
+        aria-label={t.boardLabel(flipped ? "b" : "w")}
+      >
         {Array.from({ length: 8 }, (_, row) => (
           <div role="row" className="board-row" key={row}>
             {Array.from({ length: 8 }, (_, column) => {
               const i = row * 8 + column;
-              const rank = 8 - Math.floor(i / 8),
-                file = i % 8,
+              const rank = flipped ? row + 1 : 8 - row,
+                file = flipped ? 7 - column : column,
                 square = `${"abcdefgh"[file]}${rank}` as Square,
                 piece = game.get(square),
                 target = targets.includes(square),
@@ -80,16 +87,16 @@ export function Board({
                       let next = i;
                       switch (e.key) {
                         case "ArrowUp":
-                          next = Math.max(0, row - 1) * 8 + file;
+                          next = Math.max(0, row - 1) * 8 + column;
                           break;
                         case "ArrowDown":
-                          next = Math.min(7, row + 1) * 8 + file;
+                          next = Math.min(7, row + 1) * 8 + column;
                           break;
                         case "ArrowLeft":
-                          next = row * 8 + Math.max(0, file - 1);
+                          next = row * 8 + Math.max(0, column - 1);
                           break;
                         case "ArrowRight":
-                          next = row * 8 + Math.min(7, file + 1);
+                          next = row * 8 + Math.min(7, column + 1);
                           break;
                         case "Home":
                           next = e.ctrlKey ? 0 : row * 8;
@@ -104,12 +111,12 @@ export function Board({
                       refs.current[next]?.focus();
                     }}
                   >
-                    {file === 0 && (
+                    {column === 0 && (
                       <span className="rank" aria-hidden="true">
                         {rank}
                       </span>
                     )}
-                    {rank === 1 && (
+                    {row === 7 && (
                       <span className="file" aria-hidden="true">
                         {"abcdefgh"[file]}
                       </span>
@@ -151,7 +158,7 @@ export function Board({
         ))}
       </div>
       <div className="board-caption">
-        <span>{t.boardSide}</span>
+        <span>{t.boardSide(flipped ? "b" : "w")}</span>
         <span>{t.boardMotto}</span>
       </div>
     </div>
