@@ -96,6 +96,8 @@ export type Strings = {
 
   challengeEyebrow: string;
   tryThis: string;
+  hideText: string;
+  showText: string;
   freeIntroEyebrow: string;
   freeIntroTitle: string;
   freeIntroText: string;
@@ -311,6 +313,8 @@ const en: Strings = {
 
   challengeEyebrow: "YOUR CHALLENGE",
   tryThis: "TRY THIS",
+  hideText: "Hide explanation",
+  showText: "Show explanation",
   freeIntroEyebrow: "TWO PLAYERS · ONE BOARD",
   freeIntroTitle: "A friendly game.",
   freeIntroText:
@@ -530,6 +534,8 @@ const zh: Strings = {
 
   challengeEyebrow: "你的挑战",
   tryThis: "试一试",
+  hideText: "收起说明",
+  showText: "展开说明",
   freeIntroEyebrow: "两位棋手 · 一张棋盘",
   freeIntroTitle: "来一盘友谊赛。",
   freeIntroText:

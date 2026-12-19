@@ -14,10 +14,15 @@ export function PlayBoard({
   step,
   onSuccess,
   onReset,
+  textHidden: textHiddenProp,
+  onTextHiddenChange,
 }: {
   step?: Step;
   onSuccess?: () => void;
   onReset?: () => void;
+  // Optional control so the choice can outlive one challenge; otherwise local.
+  textHidden?: boolean;
+  onTextHiddenChange?: (hidden: boolean) => void;
 }) {
   const lang = useLang();
   const t = strings[lang];
@@ -35,6 +40,13 @@ export function PlayBoard({
   const previousMove = position.history.at(-1);
   const last = previousMove ? [previousMove.from, previousMove.to] : [];
   const confirmationId = useId();
+  const textId = useId();
+  const [localTextHidden, setLocalTextHidden] = useState(false);
+  const textHidden = textHiddenProp ?? localTextHidden;
+  function toggleText() {
+    setLocalTextHidden(!textHidden);
+    onTextHiddenChange?.(!textHidden);
+  }
   const [selected, setSelected] = useState<Square>();
   const [feedback, setFeedback] = useState<Feedback>();
   const [hint, setHint] = useState(false);
@@ -167,23 +179,36 @@ export function PlayBoard({
   }
   return (
     <div ref={layoutRef} className="play-layout">
-      <section className="play-panel challenge-intro">
+      <section
+        className={`play-panel challenge-intro ${textHidden ? "text-hidden" : ""}`}
+      >
+        <button
+          className="text-toggle"
+          aria-expanded={!textHidden}
+          aria-controls={textId}
+          onClick={toggleText}
+        >
+          {textHidden ? t.showText : t.hideText}
+          <span aria-hidden="true">{textHidden ? "↓" : "↑"}</span>
+        </button>
         {step ? (
           <>
-            <span className="eyebrow">{t.challengeEyebrow}</span>
-            <h2>{step.title}</h2>
-            <p>{step.text}</p>
+            <div id={textId} className="intro-text" hidden={textHidden}>
+              <span className="eyebrow">{t.challengeEyebrow}</span>
+              <h2>{step.title}</h2>
+              <p>{step.text}</p>
+            </div>
             <div className="task">
               <span className="tiny-label">{t.tryThis}</span>
               <strong>{step.task}</strong>
             </div>
           </>
         ) : (
-          <>
+          <div id={textId} className="intro-text" hidden={textHidden}>
             <span className="eyebrow">{t.freeIntroEyebrow}</span>
             <h2>{t.freeIntroTitle}</h2>
             <p>{t.freeIntroText}</p>
-          </>
+          </div>
         )}
       </section>
       <Board
@@ -319,7 +344,7 @@ export function PlayBoard({
             </button>
           </div>
         )}
-        <div className="board-key">
+        <div className="board-key" hidden={textHidden}>
           <span>
             <i className="key-selected" /> {t.keySelected}
           </span>
@@ -334,7 +359,7 @@ export function PlayBoard({
           </span>
         </div>
         {!step && (
-          <details>
+          <details hidden={textHidden}>
             <summary>{t.specialSummary}</summary>
             {t.specialMoves.map((text) => (
               <p key={text}>{text}</p>

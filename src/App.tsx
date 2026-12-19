@@ -94,6 +94,8 @@ export default function App() {
     [solved, setSolved] = useState(false),
     [finished, setFinished] = useState(false),
     [resetConfirm, setResetConfirm] = useState(false);
+  // Hiding the explanations lasts for the visit, across challenges and free play.
+  const [textHidden, setTextHidden] = useState(false);
   const mainRef = useRef<HTMLElement>(null);
   useEffect(() => {
     try {
@@ -396,6 +398,8 @@ export default function App() {
                   step={lessons[lesson].steps[step]}
                   onSuccess={() => setSolved(true)}
                   onReset={() => setSolved(false)}
+                  textHidden={textHidden}
+                  onTextHiddenChange={setTextHidden}
                 />
                 {solved && (
                   <div className="continue-bar">
@@ -436,7 +440,11 @@ export default function App() {
               </div>
               <span className="step-count">{t.freePlayMeta}</span>
             </div>
-            <PlayBoard key="free-play" />
+            <PlayBoard
+              key="free-play"
+              textHidden={textHidden}
+              onTextHiddenChange={setTextHidden}
+            />
           </section>
         )}
         {view === "promise" && (

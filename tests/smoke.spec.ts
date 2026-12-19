@@ -185,6 +185,10 @@ test("grid has one Tab stop, edge-safe movement, re-entry, and native activation
     .getByRole("button", { name: /Let’s make your first move/ })
     .click();
   await page.keyboard.press("Tab"); // back to path
+  await page.keyboard.press("Tab"); // hide explanation
+  await expect(
+    page.getByRole("button", { name: "Hide explanation" }),
+  ).toBeFocused();
   await page.keyboard.press("Tab"); // board
   const square = (s: string) =>
     page.getByRole("button", { name: new RegExp(`^${s},`) });
@@ -370,4 +374,28 @@ test("Chinese version: switch, learn, play, persist, without overflow", async ({
   await page.getByRole("button", { name: "Switch to English" }).click();
   await expect(page.getByText("Black to move.")).toBeVisible();
   expect(errors).toEqual([]);
+});
+
+test("collapsing explanations keeps the board and feedback in view on iPad portrait", async ({
+  page,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== "tablet", "iPad-portrait layout check");
+  await page.setViewportSize({ width: 744, height: 1133 }); // iPad mini portrait
+  await page.goto("/");
+  await page
+    .getByRole("button", { name: /Let’s make your first move/ })
+    .click();
+  const toggle = page.getByRole("button", { name: "Hide explanation" });
+  await toggle.focus();
+  await page.keyboard.press("Enter");
+  await expect(
+    page.getByRole("button", { name: "Show explanation" }),
+  ).toBeFocused();
+  await expect(page.getByText("Find the light square h1.")).toBeVisible();
+  await page.evaluate(() => window.scrollTo(0, 0));
+  const board = (await page.locator(".board").boundingBox())!;
+  const feedback = (await page.locator(".feedback").boundingBox())!;
+  expect(board.width).toBeGreaterThan(560);
+  expect(feedback.y).toBeLessThan(1133);
+  await page.screenshot({ path: "test-results/ipad-portrait-collapsed.png" });
 });
