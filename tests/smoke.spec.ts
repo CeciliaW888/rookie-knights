@@ -313,3 +313,61 @@ test("new game confirmation is announced and restores keyboard focus", async ({
   await expect(page.getByText("White to move.")).toBeVisible();
   await expect(page.getByRole("button", { name: "Undo move" })).toBeDisabled();
 });
+
+test("Chinese version: switch, learn, play, persist, without overflow", async ({
+  page,
+}, testInfo) => {
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  page.on("console", (m) => {
+    if (m.type() === "error") errors.push(m.text());
+  });
+  const fits = () =>
+    page.evaluate(
+      () => document.documentElement.scrollWidth <= window.innerWidth,
+    );
+  await page.goto("/");
+  await page.getByRole("button", { name: "切换到中文" }).click();
+  await expect(page.locator("html")).toHaveAttribute("lang", "zh-CN");
+  await expect(
+    page.getByRole("heading", { level: 1, name: /了不起的旅程/ }),
+  ).toBeVisible();
+  expect(await fits()).toBe(true);
+  await page.screenshot({
+    path: `test-results/zh-home-${testInfo.project.name}.png`,
+    fullPage: true,
+  });
+  await page.getByRole("button", { name: /走出你的第一步/ }).click();
+  await page.getByRole("button", { name: "h1，空" }).click();
+  await expect(page.getByRole("status")).toContainText("h1 是浅色格");
+  expect(await fits()).toBe(true);
+  await page.screenshot({
+    path: `test-results/zh-lesson-${testInfo.project.name}.png`,
+    fullPage: true,
+  });
+  await page.getByRole("button", { name: /下一个挑战/ }).click();
+  await page.getByRole("button", { name: "e4，空" }).click();
+  await page.getByRole("button", { name: /完成本章/ }).click();
+  await expect(page.getByRole("heading", { name: "棋盘探险家" })).toBeVisible();
+  await page.reload();
+  await expect(page.locator("html")).toHaveAttribute("lang", "zh-CN");
+  await expect(page.getByRole("progressbar")).toHaveAttribute(
+    "aria-valuenow",
+    "1",
+  );
+  await page
+    .getByRole("button", { name: /自由对弈/ })
+    .first()
+    .click();
+  await page.getByRole("button", { name: "e2，白兵" }).click();
+  await page.getByRole("button", { name: /^e4，/ }).click();
+  await expect(page.getByText("轮到黑方走棋。")).toBeVisible();
+  expect(await fits()).toBe(true);
+  await page.screenshot({
+    path: `test-results/zh-free-${testInfo.project.name}.png`,
+    fullPage: true,
+  });
+  await page.getByRole("button", { name: "Switch to English" }).click();
+  await expect(page.getByText("Black to move.")).toBeVisible();
+  expect(errors).toEqual([]);
+});

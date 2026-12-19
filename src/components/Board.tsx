@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
 import type { Chess, Square } from "chess.js";
-import { pieceNames } from "../chess";
+import { useStrings } from "../language";
 const glyphs: Record<string, string> = {
   k: "♚",
   q: "♛",
@@ -28,15 +28,12 @@ export function Board({
   correct?: Square;
   incorrect?: Square;
 }) {
+  const t = useStrings();
   const [active, setActive] = useState(0);
   const refs = useRef<(HTMLButtonElement | null)[]>([]);
   return (
     <div className="board-wrap">
-      <div
-        className="board"
-        role="grid"
-        aria-label="Chessboard, White at the bottom. Use Arrow keys to explore, Home and End within a rank, Control+Home and Control+End for board corners, and Enter or Space to select."
-      >
+      <div className="board" role="grid" aria-label={t.boardLabel}>
         {Array.from({ length: 8 }, (_, row) => (
           <div role="row" className="board-row" key={row}>
             {Array.from({ length: 8 }, (_, column) => {
@@ -60,7 +57,18 @@ export function Board({
                       refs.current[i] = el;
                     }}
                     className={`square ${(rank + file) % 2 === 0 ? "light" : "dark"} ${selected === square ? "selected" : ""} ${last.includes(square) ? "last" : ""} ${check ? "check" : ""} ${correct === square ? "correct" : ""} ${incorrect === square ? "incorrect" : ""}`}
-                    aria-label={`${square}${piece ? `, ${piece.color === "w" ? "White" : "Black"} ${pieceNames[piece.type]}` : ", empty"}${target ? ", legal destination" : ""}${selected === square ? ", selected" : ""}${check ? ", in check" : ""}${last.includes(square) ? ", last move" : ""}`}
+                    aria-label={[
+                      square,
+                      piece
+                        ? t.pieceLabel(piece.color, piece.type)
+                        : t.squareEmpty,
+                      target && t.squareLegal,
+                      selected === square && t.squareSelected,
+                      check && t.squareInCheck,
+                      last.includes(square) && t.squareLastMove,
+                    ]
+                      .filter(Boolean)
+                      .join(t.listSeparator)}
                     aria-pressed={selected === square}
                     aria-disabled={disabled}
                     onClick={() => {
@@ -143,8 +151,8 @@ export function Board({
         ))}
       </div>
       <div className="board-caption">
-        <span>WHITE’S SIDE</span>
-        <span>Look. Think. Move.</span>
+        <span>{t.boardSide}</span>
+        <span>{t.boardMotto}</span>
       </div>
     </div>
   );
