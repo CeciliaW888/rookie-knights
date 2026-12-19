@@ -1,4 +1,4 @@
-import { useId, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { Chess, type Square } from "chess.js";
 import { restoreGame, snapshotGame } from "../game-state";
 import { Board } from "./Board";
@@ -6,6 +6,8 @@ import { gameStatus, legalTargets, moveSafely } from "../chess";
 import { playBlackReply, validateChallenge, type Step } from "../lessons";
 import { useLang } from "../language";
 import { strings, type Lang } from "../strings";
+import { askComputer } from "../computer";
+import { LEVELS, type Level } from "../engine";
 
 // Feedback is stored as a message builder, not finished text, so switching language
 // mid-challenge re-renders it in the new language with the current step's wording.
@@ -55,6 +57,68 @@ export function PlayBoard({
   const [correct, setCorrect] = useState<Square>();
   const [promotion, setPromotion] = useState<{ from: Square; to: Square }>();
   const [confirmNew, setConfirmNew] = useState(false);
+
+  // Free play opponent. The computer only ever plays chess.js-legal moves.
+  const settingsId = useId();
+  const [opponent, setOpponent] = useState<"friend" | "computer">("friend");
+  const [playerColour, setPlayerColour] = useState<"w" | "b">("w");
+  const [level, setLevel] = useState<Level>("gentle");
+  const vsComputer = !step && opponent === "computer";
+  const gameOver = game.isGameOver();
+  const computerTurn = vsComputer && !gameOver && game.turn() !== playerColour;
+  // Settings lock once the player has moved, until the game ends or a new one starts.
+  const playerMoves =
+    position.history.length - (vsComputer && playerColour === "b" ? 1 : 0);
+  const settingsLocked = !step && !gameOver && playerMoves > 0;
+  function changeSettings(next: {
+    opponent?: "friend" | "computer";
+    colour?: "w" | "b";
+    level?: Level;
+  }) {
+    if (next.opponent) setOpponent(next.opponent);
+    if (next.colour) setPlayerColour(next.colour);
+    if (next.level) setLevel(next.level);
+    setPosition(snapshotGame(new Chess()));
+    setSelected(undefined);
+    setFeedback(undefined);
+    setWrong(undefined);
+    setPromotion(undefined);
+    setConfirmNew(false);
+  }
+  useEffect(() => {
+    if (!computerTurn) return;
+    return askComputer(position.fen, level, (choice) => {
+      const nextGame = restoreGame(position);
+      let move = choice
+        ? moveSafely(nextGame, choice.from, choice.to, choice.promotion)
+        : null;
+      if (!move) {
+        // Defensive: the engine only proposes legal moves, but chess.js decides.
+        const fallback = nextGame.moves({ verbose: true })[0];
+        move = fallback
+          ? moveSafely(nextGame, fallback.from, fallback.to, fallback.promotion)
+          : null;
+      }
+      if (!move) return;
+      const played = move;
+      const finalGame = new Chess(nextGame.fen());
+      setPosition(snapshotGame(nextGame));
+      setSelected(undefined);
+      setFeedback(() => (l: Lang) => {
+        if (finalGame.isCheckmate()) return strings[l].computerWins;
+        if (finalGame.isGameOver()) return gameStatus(finalGame, l);
+        return strings[l].computerMoved(
+          played.piece,
+          played.from,
+          played.to,
+          played.captured,
+        );
+      });
+    });
+  }, [computerTurn, position, level]);
+
+  // Against the computer, undo takes back its reply too, so it is your turn again.
+  const undoCount = vsComputer && game.turn() === playerColour ? 2 : 1;
   const reset = () => {
     onReset?.();
     setPosition(snapshotGame(new Chess(step?.fen)));
@@ -117,6 +181,13 @@ export function PlayBoard({
             strings[l].tryAgainForMate(gameStatus(finalGame, l)),
         );
       }
+    } else if (vsComputer) {
+      const finalGame = new Chess(nextGame.fen());
+      setFeedback(() => (l: Lang) => {
+        if (finalGame.isCheckmate()) return strings[l].youWin;
+        if (finalGame.isGameOver()) return gameStatus(finalGame, l);
+        return strings[l].youMoved(move.piece, from, to, move.captured);
+      });
     } else
       setFeedback(
         () => (l: Lang) =>
@@ -143,6 +214,10 @@ export function PlayBoard({
     }
     if (game.isGameOver() && (!step || step.mini)) {
       setFeedback(() => (l: Lang) => strings[l].gameFinished);
+      return;
+    }
+    if (computerTurn) {
+      setFeedback(() => (l: Lang) => strings[l].waitForComputer);
       return;
     }
     const piece = game.get(square);
@@ -204,11 +279,75 @@ export function PlayBoard({
             </div>
           </>
         ) : (
-          <div id={textId} className="intro-text" hidden={textHidden}>
-            <span className="eyebrow">{t.freeIntroEyebrow}</span>
-            <h2>{t.freeIntroTitle}</h2>
-            <p>{t.freeIntroText}</p>
-          </div>
+          <>
+            <div id={textId} className="intro-text" hidden={textHidden}>
+              <span className="eyebrow">
+                {vsComputer ? t.computerIntroEyebrow : t.freeIntroEyebrow}
+              </span>
+              <h2>{t.freeIntroTitle}</h2>
+              <p>{vsComputer ? t.computerIntroText : t.freeIntroText}</p>
+            </div>
+            {settingsLocked ? (
+              <p className="settings-summary">
+                {t.settingsSummary(vsComputer, playerColour, level)}{" "}
+                <span>{t.settingsLocked}</span>
+              </p>
+            ) : (
+              <div className="opponent-settings">
+                <fieldset className="segmented">
+                  <legend>{t.opponentLegend}</legend>
+                  {(["friend", "computer"] as const).map((value) => (
+                    <label key={value}>
+                      <input
+                        type="radio"
+                        name={`${settingsId}-opponent`}
+                        checked={opponent === value}
+                        onChange={() => changeSettings({ opponent: value })}
+                      />
+                      <span>
+                        {value === "friend"
+                          ? t.opponentFriend
+                          : t.opponentComputer}
+                      </span>
+                    </label>
+                  ))}
+                </fieldset>
+                {opponent === "computer" && (
+                  <>
+                    <fieldset className="segmented">
+                      <legend>{t.colourLegend}</legend>
+                      {(["w", "b"] as const).map((value) => (
+                        <label key={value}>
+                          <input
+                            type="radio"
+                            name={`${settingsId}-colour`}
+                            checked={playerColour === value}
+                            onChange={() => changeSettings({ colour: value })}
+                          />
+                          <span>{t.colourOption[value]}</span>
+                        </label>
+                      ))}
+                    </fieldset>
+                    <fieldset className="segmented">
+                      <legend>{t.levelLegend}</legend>
+                      {LEVELS.map((value) => (
+                        <label key={value}>
+                          <input
+                            type="radio"
+                            name={`${settingsId}-level`}
+                            checked={level === value}
+                            onChange={() => changeSettings({ level: value })}
+                          />
+                          <span>{t.levelName[value]}</span>
+                        </label>
+                      ))}
+                    </fieldset>
+                    <p className="level-hint">{t.levelHint[level]}</p>
+                  </>
+                )}
+              </div>
+            )}
+          </>
         )}
       </section>
       <Board
@@ -220,6 +359,7 @@ export function PlayBoard({
         disabled={done || Boolean(promotion)}
         correct={correct}
         incorrect={wrong}
+        flipped={vsComputer && playerColour === "b"}
       />
       <aside className="play-panel play-tools">
         {(!step || step.mini) && (
@@ -227,7 +367,11 @@ export function PlayBoard({
             <span
               className={`turn-dot ${game.turn() === "b" ? "black" : ""}`}
             />
-            {gameStatus(game, lang)}
+            {!vsComputer || gameOver
+              ? gameStatus(game, lang)
+              : computerTurn
+                ? t.computerThinking
+                : t.yourMove(playerColour, game.isCheck())}
           </div>
         )}
         {promotion && (
@@ -289,10 +433,10 @@ export function PlayBoard({
             <>
               <button
                 className="secondary"
-                disabled={!game.history().length}
+                disabled={position.history.length < undoCount}
                 onClick={() => {
                   const nextGame = restoreGame(position);
-                  nextGame.undo();
+                  for (let i = 0; i < undoCount; i++) nextGame.undo();
                   setPosition(snapshotGame(nextGame));
                   setSelected(undefined);
                   setFeedback(() => (l: Lang) => strings[l].undone);

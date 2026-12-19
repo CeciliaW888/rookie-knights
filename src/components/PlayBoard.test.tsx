@@ -1,6 +1,6 @@
 import { StrictMode } from "react";
-import { fireEvent, render, screen } from "@testing-library/react";
-import { expect, it, vi } from "vitest";
+import { fireEvent, render, screen, within } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { PlayBoard } from "./PlayBoard";
 import { lessons } from "../lessons";
 
@@ -92,4 +92,70 @@ it("labels and describes confirmation, supports Escape, and restores focus and b
   expect(square("e2")).toHaveAccessibleName("e2, White pawn");
   expect(screen.getByRole("button", { name: "Undo move" })).toBeDisabled();
   expect(screen.getByText("White to move.")).toBeVisible();
+});
+
+describe("playing the computer", () => {
+  beforeEach(() => {
+    vi.spyOn(Math, "random").mockReturnValue(0.5);
+  });
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+  it("replies to your move, locks settings mid-game, and undoes both moves", async () => {
+    render(<PlayBoard />);
+    fireEvent.click(screen.getByRole("radio", { name: "The computer" }));
+    expect(screen.getByRole("radio", { name: "Gentle" })).toBeChecked();
+    expect(screen.getByText("Your move (White).")).toBeVisible();
+    move("e2", "e4");
+    expect(screen.getByText("The computer is thinking…")).toBeVisible();
+    expect(
+      screen.getByText(/Playing the computer \(Gentle\) as White/),
+    ).toBeVisible();
+    expect(screen.queryByRole("radio")).not.toBeInTheDocument();
+    fireEvent.click(square("d2"));
+    expect(screen.getByRole("status")).toHaveTextContent(
+      "Wait for the computer’s move.",
+    );
+    expect(
+      await screen.findByText(/^The computer moved its/, {}, { timeout: 4000 }),
+    ).toBeVisible();
+    expect(screen.getByText("Your move (White).")).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "Undo move" }));
+    expect(square("e2")).toHaveAccessibleName("e2, White pawn");
+    expect(screen.getByRole("button", { name: "Undo move" })).toBeDisabled();
+    expect(screen.getByRole("radio", { name: "The computer" })).toBeChecked();
+  });
+  it("lets you play Black: the board flips and the computer opens", async () => {
+    render(<PlayBoard />);
+    fireEvent.click(screen.getByRole("radio", { name: "The computer" }));
+    fireEvent.click(screen.getByRole("radio", { name: "Black" }));
+    expect(
+      screen.getByRole("grid", { name: /^Chessboard, Black at the bottom/ }),
+    ).toBeVisible();
+    expect(
+      within(screen.getByRole("grid")).getAllByRole("button")[0],
+    ).toHaveAccessibleName("h1, White rook");
+    expect(screen.getByText("BLACK’S SIDE")).toBeVisible();
+    expect(
+      await screen.findByText(/^The computer moved its/, {}, { timeout: 4000 }),
+    ).toBeVisible();
+    expect(screen.getByText("Your move (Black).")).toBeVisible();
+    // Only the computer has moved, so there is nothing of yours to undo yet.
+    expect(screen.getByRole("button", { name: "Undo move" })).toBeDisabled();
+    // Settings stay open until you move.
+    fireEvent.click(screen.getByRole("radio", { name: "Tricky" }));
+    expect(
+      screen.getByText("Thinks further ahead. A real challenge."),
+    ).toBeVisible();
+  });
+  it("cancels the computer's pending reply when you undo while it thinks", async () => {
+    render(<PlayBoard />);
+    fireEvent.click(screen.getByRole("radio", { name: "The computer" }));
+    move("e2", "e4");
+    fireEvent.click(screen.getByRole("button", { name: "Undo move" }));
+    expect(square("e2")).toHaveAccessibleName("e2, White pawn");
+    await new Promise((resolve) => setTimeout(resolve, 900));
+    expect(screen.getByText("Your move (White).")).toBeVisible();
+    expect(screen.queryByText(/^The computer moved/)).not.toBeInTheDocument();
+  });
 });

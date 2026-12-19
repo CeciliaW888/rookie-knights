@@ -1,5 +1,7 @@
 import type { ReactNode } from "react";
 
+import type { Level } from "./engine";
+
 export type Lang = "en" | "zh";
 type Colour = "w" | "b";
 type PieceType = "k" | "q" | "r" | "b" | "n" | "p";
@@ -142,14 +144,44 @@ export type Strings = {
   specialSummary: string;
   specialMoves: [string, string, string, string];
 
-  boardLabel: string;
+  opponentLegend: string;
+  opponentFriend: string;
+  opponentComputer: string;
+  colourLegend: string;
+  colourOption: Record<Colour, string>;
+  levelLegend: string;
+  levelName: Record<Level, string>;
+  levelHint: Record<Level, string>;
+  settingsSummary: (computer: boolean, colour: Colour, level: Level) => string;
+  settingsLocked: string;
+  computerIntroEyebrow: string;
+  computerIntroText: string;
+  computerThinking: string;
+  yourMove: (colour: Colour, inCheck: boolean) => string;
+  computerMoved: (
+    piece: PieceType,
+    from: string,
+    to: string,
+    captured?: PieceType,
+  ) => string;
+  youMoved: (
+    piece: PieceType,
+    from: string,
+    to: string,
+    captured?: PieceType,
+  ) => string;
+  waitForComputer: string;
+  youWin: string;
+  computerWins: string;
+
+  boardLabel: (bottom: Colour) => string;
   squareEmpty: string;
   squareLegal: string;
   squareSelected: string;
   squareInCheck: string;
   squareLastMove: string;
   listSeparator: string;
-  boardSide: string;
+  boardSide: (bottom: Colour) => string;
   boardMotto: string;
 
   status: {
@@ -272,7 +304,7 @@ const en: Strings = {
 
   freeTableEyebrow: "THE FRIENDLY TABLE",
   freePlayTitle: "Free play",
-  freePlayMeta: "Pass & play · No clock",
+  freePlayMeta: "No clock · Friend or computer",
 
   promisePageEyebrow: "MORE THAN A GAME",
   promisePageTitle: (
@@ -365,18 +397,50 @@ const en: Strings = {
     "Castling: move your king two squares towards a rook when both have not moved, the path is clear, and the king does not cross or enter check.",
     "En passant: just after a pawn advances two squares past an enemy pawn, that enemy pawn may capture it as if it moved one square.",
     "Promotion: choose a queen, rook, bishop or knight when a pawn reaches the last rank. Checkmate wins; stalemate, repetition, the 50-move rule and insufficient material are draws.",
-    "The board stays facing White. Pass the device to your friend after each move. Games are not saved when you leave this page.",
+    "With a friend, White stays at the bottom: pass the device after each move. Against the computer, your colour is at the bottom. Games are not saved when you leave this page.",
   ],
 
-  boardLabel:
-    "Chessboard, White at the bottom. Use Arrow keys to explore, Home and End within a rank, Control+Home and Control+End for board corners, and Enter or Space to select.",
+  opponentLegend: "Play with",
+  opponentFriend: "A friend",
+  opponentComputer: "The computer",
+  colourLegend: "You play",
+  colourOption: { w: "White", b: "Black" },
+  levelLegend: "Computer level",
+  levelName: { gentle: "Gentle", steady: "Steady", tricky: "Tricky" },
+  levelHint: {
+    gentle: "Makes beginner mistakes. A good place to start.",
+    steady: "Thinks two moves ahead and guards its pieces.",
+    tricky: "Thinks further ahead. A real challenge.",
+  },
+  settingsSummary: (computer, colour, level) =>
+    computer
+      ? `Playing the computer (${en.levelName[level]}) as ${enSide[colour]}.`
+      : "Playing with a friend.",
+  settingsLocked: "Start a new game to change.",
+  computerIntroEyebrow: "YOU · THE COMPUTER",
+  computerIntroText:
+    "Play against the computer on this device. Pick your colour and level, then make your move. There’s no clock, so take your time.",
+  computerThinking: "The computer is thinking…",
+  yourMove: (colour, inCheck) =>
+    `Your move (${enSide[colour]})${inCheck ? " — your king is in check." : "."}`,
+  computerMoved: (piece, from, to, captured) =>
+    `The computer moved its ${enPieces[piece]} from ${from} to ${to}${captured ? `, capturing your ${enPieces[captured]}` : ""}.`,
+  youMoved: (piece, from, to, captured) =>
+    `You moved your ${enPieces[piece]} from ${from} to ${to}${captured ? `, capturing a ${enPieces[captured]}` : ""}.`,
+  waitForComputer: "Wait for the computer’s move.",
+  youWin: "Checkmate — you win! Well played.",
+  computerWins:
+    "Checkmate — the computer wins this time. Every game teaches something. Try again?",
+
+  boardLabel: (bottom) =>
+    `Chessboard, ${enSide[bottom]} at the bottom. Use Arrow keys to explore, Home and End within a rank, Control+Home and Control+End for board corners, and Enter or Space to select.`,
   squareEmpty: "empty",
   squareLegal: "legal destination",
   squareSelected: "selected",
   squareInCheck: "in check",
   squareLastMove: "last move",
   listSeparator: ", ",
-  boardSide: "WHITE’S SIDE",
+  boardSide: (bottom) => `${enSide[bottom].toUpperCase()}’S SIDE`,
   boardMotto: "Look. Think. Move.",
 
   status: {
@@ -500,7 +564,7 @@ const zh: Strings = {
 
   freeTableEyebrow: "友谊棋桌",
   freePlayTitle: "自由对弈",
-  freePlayMeta: "轮流下棋 · 不计时",
+  freePlayMeta: "不计时 · 和朋友或电脑对弈",
 
   promisePageEyebrow: "不只是一盘棋",
   promisePageTitle: (
@@ -583,18 +647,49 @@ const zh: Strings = {
     "王车易位：如果王和车都还没动过，中间没有棋子，而且王不会经过或停在被攻击的格子上，就可以把王朝车的方向走两格。",
     "吃过路兵：如果对方的兵从起点一次走两格，正好停在你的兵旁边，你的兵可以马上像它只走了一格那样把它吃掉。",
     "升变：兵走到最后一行时，可以选择变成后、车、象或马。将死对方就赢了；逼和、三次重复局面、50 回合规则和子力不足都算和棋。",
-    "棋盘始终白方在下。每走一步，就把设备交给你的朋友。离开这个页面后，对局不会被保存。",
+    "和朋友下棋时，白方始终在下：每走一步就把设备交给对方。和电脑下棋时，你的棋子在下方。离开这个页面后，对局不会被保存。",
   ],
 
-  boardLabel:
-    "棋盘，白方在下方。用方向键移动，Home 和 End 在同一行内跳转，Ctrl+Home 和 Ctrl+End 跳到棋盘的角，Enter 或空格键选择。",
+  opponentLegend: "对手",
+  opponentFriend: "朋友",
+  opponentComputer: "电脑",
+  colourLegend: "你执",
+  colourOption: { w: "白棋", b: "黑棋" },
+  levelLegend: "电脑难度",
+  levelName: { gentle: "入门", steady: "进阶", tricky: "挑战" },
+  levelHint: {
+    gentle: "会犯新手错误，适合刚开始学的你。",
+    steady: "会往前想两步，也会保护自己的棋子。",
+    tricky: "想得更远，是真正的挑战。",
+  },
+  settingsSummary: (computer, colour, level) =>
+    computer
+      ? `正在和电脑（${zh.levelName[level]}）对弈，你执${zh.colourOption[colour]}。`
+      : "正在和朋友对弈。",
+  settingsLocked: "开始新的一局即可更改。",
+  computerIntroEyebrow: "你 · 电脑",
+  computerIntroText:
+    "在这台设备上和电脑下棋。选好颜色和难度，就可以开始走棋。不计时，慢慢想。",
+  computerThinking: "电脑正在思考……",
+  yourMove: (colour, inCheck) =>
+    `轮到你走棋（${zh.colourOption[colour]}）${inCheck ? "——你的王被将军了！" : "。"}`,
+  computerMoved: (piece, from, to, captured) =>
+    `电脑把${zhPieces[piece]}从 ${from} 走到 ${to}${captured ? `，吃掉了你的${zhPieces[captured]}` : ""}。`,
+  youMoved: (piece, from, to, captured) =>
+    `你把${zhPieces[piece]}从 ${from} 走到 ${to}${captured ? `，吃掉了对方的${zhPieces[captured]}` : ""}。`,
+  waitForComputer: "请等电脑走完这一步。",
+  youWin: "将死！你赢了，下得真好！",
+  computerWins: "将死！这次电脑赢了。每一盘棋都能学到东西，再来一盘？",
+
+  boardLabel: (bottom) =>
+    `棋盘，${zhSide[bottom]}在下方。用方向键移动，Home 和 End 在同一行内跳转，Ctrl+Home 和 Ctrl+End 跳到棋盘的角，Enter 或空格键选择。`,
   squareEmpty: "空",
   squareLegal: "可以走到这里",
   squareSelected: "已选中",
   squareInCheck: "被将军",
   squareLastMove: "上一步",
   listSeparator: "，",
-  boardSide: "白方这一侧",
+  boardSide: (bottom) => `${zhSide[bottom]}这一侧`,
   boardMotto: "看一看，想一想，再走棋。",
 
   status: {
