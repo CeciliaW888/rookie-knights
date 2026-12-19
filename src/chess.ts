@@ -1,12 +1,5 @@
 import { Chess, type Square } from "chess.js";
-export const pieceNames: Record<string, string> = {
-  k: "king",
-  q: "queen",
-  r: "rook",
-  b: "bishop",
-  n: "knight",
-  p: "pawn",
-};
+import { strings, type Lang } from "./strings";
 export function legalTargets(game: Chess, square: Square) {
   return [
     ...new Set(game.moves({ square, verbose: true }).map((move) => move.to)),
@@ -24,16 +17,13 @@ export function moveSafely(
     return null;
   }
 }
-export function gameStatus(game: Chess): string {
-  const side = game.turn() === "w" ? "White" : "Black";
-  if (game.isCheckmate())
-    return `Checkmate — ${side === "White" ? "Black" : "White"} wins.`;
-  if (game.isStalemate())
-    return "Stalemate — a draw. No legal moves, but the king is safe.";
-  if (game.isInsufficientMaterial())
-    return "Draw — neither side has enough pieces to checkmate.";
-  if (game.isThreefoldRepetition())
-    return "Draw — the same position appeared three times.";
-  if (game.isDraw()) return "Draw — 50 moves without a pawn move or capture.";
-  return `${side} to move${game.isCheck() ? " — your king is in check." : "."}`;
+export function gameStatus(game: Chess, lang: Lang = "en"): string {
+  const t = strings[lang].status;
+  const side = game.turn();
+  if (game.isCheckmate()) return t.checkmate(side === "w" ? "b" : "w");
+  if (game.isStalemate()) return t.stalemate;
+  if (game.isInsufficientMaterial()) return t.insufficient;
+  if (game.isThreefoldRepetition()) return t.repetition;
+  if (game.isDraw()) return t.fiftyMoves;
+  return t.toMove(side, game.isCheck());
 }

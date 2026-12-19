@@ -2,17 +2,30 @@ import { useId, useMemo, useRef, useState } from "react";
 import { Chess, type Square } from "chess.js";
 import { restoreGame, snapshotGame } from "../game-state";
 import { Board } from "./Board";
-import { gameStatus, legalTargets, moveSafely, pieceNames } from "../chess";
+import { gameStatus, legalTargets, moveSafely } from "../chess";
 import { playBlackReply, validateChallenge, type Step } from "../lessons";
+import { useLang } from "../language";
+import { strings, type Lang } from "../strings";
+
+// Feedback is stored as a message builder, not finished text, so switching language
+// mid-challenge re-renders it in the new language with the current step's wording.
+type Feedback = (lang: Lang, step: Step | undefined) => string;
 export function PlayBoard({
   step,
   onSuccess,
   onReset,
+  textHidden: textHiddenProp,
+  onTextHiddenChange,
 }: {
   step?: Step;
   onSuccess?: () => void;
   onReset?: () => void;
+  // Optional control so the choice can outlive one challenge; otherwise local.
+  textHidden?: boolean;
+  onTextHiddenChange?: (hidden: boolean) => void;
 }) {
+  const lang = useLang();
+  const t = strings[lang];
   const layoutRef = useRef<HTMLDivElement>(null);
   const newGameRef = useRef<HTMLButtonElement>(null);
   function focusSquare(square: Square) {
@@ -27,8 +40,15 @@ export function PlayBoard({
   const previousMove = position.history.at(-1);
   const last = previousMove ? [previousMove.from, previousMove.to] : [];
   const confirmationId = useId();
+  const textId = useId();
+  const [localTextHidden, setLocalTextHidden] = useState(false);
+  const textHidden = textHiddenProp ?? localTextHidden;
+  function toggleText() {
+    setLocalTextHidden(!textHidden);
+    onTextHiddenChange?.(!textHidden);
+  }
   const [selected, setSelected] = useState<Square>();
-  const [feedback, setFeedback] = useState("");
+  const [feedback, setFeedback] = useState<Feedback>();
   const [hint, setHint] = useState(false);
   const [done, setDone] = useState(false);
   const [wrong, setWrong] = useState<Square>();
@@ -39,7 +59,7 @@ export function PlayBoard({
     onReset?.();
     setPosition(snapshotGame(new Chess(step?.fen)));
     setSelected(undefined);
-    setFeedback("Fresh board. Give it another try.");
+    setFeedback(() => (l: Lang) => strings[l].freshBoard);
     setHint(false);
     setDone(false);
     setCorrect(undefined);
@@ -52,7 +72,7 @@ export function PlayBoard({
     setWrong(undefined);
     setDone(true);
     setCorrect(square);
-    setFeedback(step!.success);
+    setFeedback(() => (_: Lang, s?: Step) => s!.success);
     onSuccess?.();
   };
   function apply(from: Square, to: Square, piece = "q") {
@@ -63,9 +83,7 @@ export function PlayBoard({
       : undefined;
     if (result === "wrong") {
       setWrong(to);
-      setFeedback(
-        `That is a legal move, but this challenge asks you to ${step!.task.charAt(0).toLowerCase() + step!.task.slice(1)} Try again.`,
-      );
+      setFeedback(() => (l: Lang, s?: Step) => strings[l].wrongMove(s!.task));
       return;
     }
     const nextGame = restoreGame(position);
@@ -73,9 +91,7 @@ export function PlayBoard({
       result === "illegal" ? null : moveSafely(nextGame, from, to, piece);
     if (!move) {
       setWrong(to);
-      setFeedback(
-        "That move is not legal. Choose a marked destination; your king must stay safe.",
-      );
+      setFeedback(() => (l: Lang) => strings[l].illegalMove);
       return;
     }
     setSelected(undefined);
@@ -90,15 +106,21 @@ export function PlayBoard({
         const reply = playBlackReply(nextGame);
         if (reply) {
           setFeedback(
-            `Black moved ${reply.from} to ${reply.to}. Your turn: keep looking for checkmate.`,
+            () => (l: Lang) => strings[l].blackReplied(reply.from, reply.to),
           );
         }
       }
-      if (nextGame.isGameOver())
-        setFeedback(`${gameStatus(nextGame)} Try again to find a checkmate.`);
+      if (nextGame.isGameOver()) {
+        const finalGame = new Chess(nextGame.fen());
+        setFeedback(
+          () => (l: Lang) =>
+            strings[l].tryAgainForMate(gameStatus(finalGame, l)),
+        );
+      }
     } else
       setFeedback(
-        `${move.color === "w" ? "White" : "Black"} moved ${pieceNames[move.piece]} from ${from} to ${to}${move.captured ? `, capturing a ${pieceNames[move.captured]}` : ""}.`,
+        () => (l: Lang) =>
+          strings[l].moved(move.color, move.piece, from, to, move.captured),
       );
     setPosition(snapshotGame(nextGame));
   }
@@ -113,31 +135,31 @@ export function PlayBoard({
       else {
         setWrong(square);
         setFeedback(
-          `You found ${square}. Look for ${step.square}: file ${step.square[0]}, rank ${step.square[1]}.`,
+          () => (l: Lang, s?: Step) =>
+            strings[l].foundSquare(square, s!.square!),
         );
       }
       return;
     }
     if (game.isGameOver() && (!step || step.mini)) {
-      setFeedback("This game has finished. Start a fresh board to play again.");
+      setFeedback(() => (l: Lang) => strings[l].gameFinished);
       return;
     }
     const piece = game.get(square);
     if (piece?.color === game.turn()) {
       setSelected(square === selected ? undefined : square);
       setWrong(undefined);
-      setFeedback(
+      setFeedback(() =>
         square === selected
-          ? "Selection cleared."
-          : `${pieceNames[piece.type]} on ${square} selected. Marked squares show legal moves.`,
+          ? (l: Lang) => strings[l].selectionCleared
+          : (l: Lang) => strings[l].pieceSelected(piece.type, square),
       );
       return;
     }
     if (!selected) {
       setWrong(square);
-      setFeedback(
-        `Choose a ${game.turn() === "w" ? "White" : "Black"} piece first.`,
-      );
+      const turn = game.turn();
+      setFeedback(() => (l: Lang) => strings[l].chooseOwnPiece(turn));
       return;
     }
     const moves = game
@@ -145,9 +167,8 @@ export function PlayBoard({
       .filter((m) => m.to === square);
     if (!moves.length) {
       setWrong(square);
-      setFeedback(
-        `You cannot move from ${selected} to ${square}. Follow the marked squares; pieces cannot leave their king in danger.`,
-      );
+      const from = selected;
+      setFeedback(() => (l: Lang) => strings[l].cannotMove(from, square));
       return;
     }
     if (moves.some((m) => m.promotion)) {
@@ -158,26 +179,36 @@ export function PlayBoard({
   }
   return (
     <div ref={layoutRef} className="play-layout">
-      <section className="play-panel challenge-intro">
+      <section
+        className={`play-panel challenge-intro ${textHidden ? "text-hidden" : ""}`}
+      >
+        <button
+          className="text-toggle"
+          aria-expanded={!textHidden}
+          aria-controls={textId}
+          onClick={toggleText}
+        >
+          {textHidden ? t.showText : t.hideText}
+          <span aria-hidden="true">{textHidden ? "↓" : "↑"}</span>
+        </button>
         {step ? (
           <>
-            <span className="eyebrow">YOUR CHALLENGE</span>
-            <h2>{step.title}</h2>
-            <p>{step.text}</p>
+            <div id={textId} className="intro-text" hidden={textHidden}>
+              <span className="eyebrow">{t.challengeEyebrow}</span>
+              <h2>{step.title}</h2>
+              <p>{step.text}</p>
+            </div>
             <div className="task">
-              <span className="tiny-label">TRY THIS</span>
+              <span className="tiny-label">{t.tryThis}</span>
               <strong>{step.task}</strong>
             </div>
           </>
         ) : (
-          <>
-            <span className="eyebrow">TWO PLAYERS · ONE BOARD</span>
-            <h2>A friendly game.</h2>
-            <p>
-              Choose a colour each, then take turns on this device. White goes
-              first. There’s no clock and no computer opponent.
-            </p>
-          </>
+          <div id={textId} className="intro-text" hidden={textHidden}>
+            <span className="eyebrow">{t.freeIntroEyebrow}</span>
+            <h2>{t.freeIntroTitle}</h2>
+            <p>{t.freeIntroText}</p>
+          </div>
         )}
       </section>
       <Board
@@ -196,12 +227,16 @@ export function PlayBoard({
             <span
               className={`turn-dot ${game.turn() === "b" ? "black" : ""}`}
             />
-            {gameStatus(game)}
+            {gameStatus(game, lang)}
           </div>
         )}
         {promotion && (
-          <div className="promotion" role="group" aria-label="Choose promotion">
-            <h3>What will your pawn become?</h3>
+          <div
+            className="promotion"
+            role="group"
+            aria-label={t.choosePromotion}
+          >
+            <h3>{t.promotionQuestion}</h3>
             <div className="promotion-options">
               {(["q", "r", "b", "n"] as const).map((p) => (
                 <button
@@ -209,7 +244,7 @@ export function PlayBoard({
                   autoFocus={p === "q"}
                   onClick={() => apply(promotion.from, promotion.to, p)}
                 >
-                  {pieceNames[p][0].toUpperCase() + pieceNames[p].slice(1)}
+                  {t.promotionOption(p)}
                 </button>
               ))}
             </div>
@@ -220,7 +255,7 @@ export function PlayBoard({
                 setPromotion(undefined);
               }}
             >
-              Cancel promotion
+              {t.cancelPromotion}
             </button>
           </div>
         )}
@@ -234,10 +269,7 @@ export function PlayBoard({
               ✓
             </span>
           )}
-          <p>
-            {feedback ||
-              "Select a square to begin. You can also use Arrow keys, Home/End, and Enter or Space."}
-          </p>
+          <p>{feedback ? feedback(lang, step) : t.defaultFeedback}</p>
         </div>
         <div className="controls">
           {step ? (
@@ -247,10 +279,10 @@ export function PlayBoard({
                 onClick={() => setHint(!hint)}
                 aria-expanded={hint}
               >
-                {hint ? "Hide hint" : "A little hint"}
+                {hint ? t.hideHint : t.showHint}
               </button>
               <button className="text-button" onClick={reset}>
-                Retry challenge
+                {t.retry}
               </button>
             </>
           ) : (
@@ -263,26 +295,26 @@ export function PlayBoard({
                   nextGame.undo();
                   setPosition(snapshotGame(nextGame));
                   setSelected(undefined);
-                  setFeedback("Last move undone.");
+                  setFeedback(() => (l: Lang) => strings[l].undone);
                   setWrong(undefined);
                   setPromotion(undefined);
                 }}
               >
-                Undo move
+                {t.undo}
               </button>
               <button
                 ref={newGameRef}
                 className="text-button"
                 onClick={() => setConfirmNew(true)}
               >
-                New game
+                {t.newGame}
               </button>
             </>
           )}
         </div>
         {hint && step && (
           <p className="hint">
-            <strong>A little nudge.</strong> {step.hint}
+            <strong>{t.nudge}</strong> {step.hint}
           </p>
         )}
         {confirmNew && (
@@ -299,54 +331,39 @@ export function PlayBoard({
             }}
           >
             <p>
-              <span id={`${confirmationId}-title`}>Start a new game?</span>{" "}
+              <span id={`${confirmationId}-title`}>{t.newGameTitle}</span>{" "}
               <span id={`${confirmationId}-description`}>
-                This board will be cleared.
+                {t.newGameDescription}
               </span>
             </p>
             <button className="primary" onClick={reset}>
-              Start new game
+              {t.startNewGame}
             </button>
             <button className="text-button" autoFocus onClick={cancelNewGame}>
-              Keep playing
+              {t.keepPlaying}
             </button>
           </div>
         )}
-        <div className="board-key">
+        <div className="board-key" hidden={textHidden}>
           <span>
-            <i className="key-selected" /> Selected
+            <i className="key-selected" /> {t.keySelected}
           </span>
           <span>
-            <i className="key-target" /> Legal move
+            <i className="key-target" /> {t.keyLegal}
           </span>
           <span>
-            <i className="key-last" /> Last move
+            <i className="key-last" /> {t.keyLast}
           </span>
           <span>
-            <b>!</b> Check
+            <b>!</b> {t.keyCheck}
           </span>
         </div>
         {!step && (
-          <details>
-            <summary>Special moves & friendly reminders</summary>
-            <p>
-              Castling: move your king two squares towards a rook when both have
-              not moved, the path is clear, and the king does not cross or enter
-              check.
-            </p>
-            <p>
-              En passant: just after a pawn advances two squares past an enemy
-              pawn, that enemy pawn may capture it as if it moved one square.
-            </p>
-            <p>
-              Promotion: choose a queen, rook, bishop or knight when a pawn
-              reaches the last rank. Checkmate wins; stalemate, repetition, the
-              50-move rule and insufficient material are draws.
-            </p>
-            <p>
-              The board stays facing White. Pass the device to your friend after
-              each move. Games are not saved when you leave this page.
-            </p>
+          <details hidden={textHidden}>
+            <summary>{t.specialSummary}</summary>
+            {t.specialMoves.map((text) => (
+              <p key={text}>{text}</p>
+            ))}
           </details>
         )}
       </aside>

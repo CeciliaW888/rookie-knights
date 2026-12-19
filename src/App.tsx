@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { lessons, LESSON_COUNT } from "./lessons";
+import { lessonsFor, LESSON_COUNT } from "./lessons";
 import {
   completeLesson,
   emptyProgress,
@@ -9,6 +9,14 @@ import {
   type Progress,
 } from "./progress";
 import { PlayBoard } from "./components/PlayBoard";
+import {
+  initialLang,
+  LangContext,
+  saveLang,
+  useStrings,
+  type Lang,
+} from "./language";
+import { strings } from "./strings";
 function Knight({ className = "" }: { className?: string }) {
   return (
     <svg
@@ -32,37 +40,45 @@ function Knight({ className = "" }: { className?: string }) {
   );
 }
 function PromiseCard() {
+  const t = useStrings();
   return (
     <section className="promise">
       <div>
-        <span className="eyebrow">THE KNIGHT’S PROMISE</span>
-        <h2>
-          A good player.
-          <br />
-          An even better friend.
-        </h2>
+        <span className="eyebrow">{t.promiseEyebrow}</span>
+        <h2>{t.promiseTitle}</h2>
       </div>
       <ol>
-        <li>
-          <span>01</span> Think before moving.
-        </li>
-        <li>
-          <span>02</span> Be kind, win or lose.
-        </li>
-        <li>
-          <span>03</span> Learn from mistakes.
-        </li>
+        {t.promiseItems.map((item, i) => (
+          <li key={i}>
+            <span>0{i + 1}</span> {item}
+          </li>
+        ))}
       </ol>
       <span className="promise-seal" aria-hidden="true">
         RK
         <br />
-        <small>PLAY FAIR</small>
+        <small>{t.promiseSeal}</small>
       </span>
     </section>
   );
 }
 export default function App() {
-  const [storageWarning, setStorageWarning] = useState("");
+  const [lang, setLang] = useState<Lang>(initialLang);
+  const t = strings[lang];
+  const lessons = lessonsFor(lang);
+  useEffect(() => {
+    document.documentElement.lang = t.htmlLang;
+    document.title = t.documentTitle;
+  }, [t]);
+  function switchLanguage() {
+    const nextLang = lang === "en" ? "zh" : "en";
+    setLang(nextLang);
+    saveLang(nextLang);
+  }
+  // Warnings are stored by kind so they follow the language switch.
+  const [storageWarning, setStorageWarning] = useState<
+    "" | "storageUnreadable" | "storageUnavailable"
+  >("");
   const [progress, setProgress] = useState<Progress>(() => {
     try {
       return parseProgress(localStorage.getItem(STORAGE_KEY));
@@ -78,14 +94,14 @@ export default function App() {
     [solved, setSolved] = useState(false),
     [finished, setFinished] = useState(false),
     [resetConfirm, setResetConfirm] = useState(false);
+  // Hiding the explanations lasts for the visit, across challenges and free play.
+  const [textHidden, setTextHidden] = useState(false);
   const mainRef = useRef<HTMLElement>(null);
   useEffect(() => {
     try {
       parseProgress(localStorage.getItem(STORAGE_KEY));
     } catch {
-      setStorageWarning(
-        "Saved progress could not be read. You can still play; your learning path starts fresh.",
-      );
+      setStorageWarning("storageUnreadable");
     }
   }, []);
   const [focusRequest, requestFocus] = useState(0);
@@ -107,9 +123,7 @@ export default function App() {
       saveProgress(next);
       setStorageWarning("");
     } catch {
-      setStorageWarning(
-        "This browser cannot save progress. You can keep playing, but progress lasts only while this page is open.",
-      );
+      setStorageWarning("storageUnavailable");
     }
   }
   function openLesson(id: number) {
@@ -123,15 +137,15 @@ export default function App() {
   }
   const next = Math.min(progress.completed.length, LESSON_COUNT - 1);
   return (
-    <>
+    <LangContext.Provider value={lang}>
       <a className="skip-link" href="#main">
-        Skip to content
+        {t.skipLink}
       </a>
       <header className="site-header">
         <button
           className="brand"
           onClick={() => navigate("home")}
-          aria-label="Rookie Knights home"
+          aria-label={t.brandHome}
         >
           <Knight />
           <span>
@@ -141,31 +155,39 @@ export default function App() {
             </span>
           </span>
         </button>
-        <nav aria-label="Main navigation">
+        <nav aria-label={t.navLabel}>
           <button
             className={view === "home" || view === "lesson" ? "nav-active" : ""}
             onClick={() => navigate("home")}
           >
-            Learn chess
+            {t.navLearn}
           </button>
           <button
             className={view === "free" ? "nav-active" : ""}
             onClick={() => navigate("free")}
           >
-            Free play <span aria-hidden="true">↗</span>
+            {t.navFree} <span aria-hidden="true">↗</span>
           </button>
           <button
             className={`promise-nav ${view === "promise" ? "nav-active" : ""}`}
             onClick={() => navigate("promise")}
           >
-            Our promise
+            {t.navPromise}
           </button>
         </nav>
-        <span className="header-note">SMALL MOVES. BIG DISCOVERIES.</span>
+        <span className="header-note">{t.headerNote}</span>
+        <button
+          className="lang-switch"
+          onClick={switchLanguage}
+          lang={t.switchTo.lang}
+          aria-label={t.switchTo.label}
+        >
+          {t.switchTo.short}
+        </button>
       </header>
       {storageWarning && (
         <div role="alert" className="storage-warning">
-          {storageWarning}
+          {t[storageWarning]}
         </div>
       )}
       <main id="main" ref={mainRef} tabIndex={-1}>
@@ -177,48 +199,26 @@ export default function App() {
                   <span className="small-star" aria-hidden="true">
                     ✳
                   </span>{" "}
-                  YOUR CHESS ADVENTURE STARTS HERE
+                  {t.heroEyebrow}
                 </span>
-                <h1>
-                  Great things start
-                  <br />
-                  with a <em>little move.</em>
-                </h1>
-                <p>
-                  Chess is a game for two players who take turns moving pieces
-                  to trap the other king.
-                </p>
-                <p className="hero-invite">
-                  Let’s learn the board, meet the pieces, and find your first
-                  checkmate. One thoughtful move at a time.
-                </p>
+                <h1>{t.heroTitle}</h1>
+                <p>{t.heroWhat}</p>
+                <p className="hero-invite">{t.heroInvite}</p>
                 <div className="hero-actions">
                   <button className="primary" onClick={() => openLesson(next)}>
                     {progress.completed.length === LESSON_COUNT
-                      ? "Revisit your final challenge"
+                      ? t.ctaRevisit
                       : progress.completed.length
-                        ? "Continue your adventure"
-                        : "Let’s make your first move"}
+                        ? t.ctaContinue
+                        : t.ctaStart}
                     <span aria-hidden="true">→</span>
                   </button>
-                  <span>
-                    No experience needed.
-                    <br />
-                    Just a little curiosity.
-                  </span>
+                  <span>{t.heroAside}</span>
                 </div>
               </div>
-              <div
-                className="hero-art"
-                aria-label="An illustrated knight on a chessboard"
-                role="img"
-              >
+              <div className="hero-art" aria-label={t.heroArtLabel} role="img">
                 <div className="art-orbit" />
-                <span className="art-note note-one">
-                  A little courage
-                  <br />
-                  goes a long way.
-                </span>
+                <span className="art-note note-one">{t.artNote}</span>
                 <div className="art-board">
                   {Array.from({ length: 16 }, (_, i) => (
                     <span key={i} />
@@ -227,26 +227,26 @@ export default function App() {
                 <Knight className="hero-knight" />
                 <span className="art-spark spark-one">✳</span>
                 <span className="art-spark spark-two">+</span>
-                <span className="art-label">MEET YOUR INNER KNIGHT</span>
+                <span className="art-label">{t.artLabel}</span>
               </div>
             </section>
             <section className="journey" aria-labelledby="journey-heading">
               <div className="section-heading">
                 <div>
-                  <span className="eyebrow">THE LEARNING PATH</span>
-                  <h2 id="journey-heading">
-                    Six small steps. A whole new game.
-                  </h2>
+                  <span className="eyebrow">{t.journeyEyebrow}</span>
+                  <h2 id="journey-heading">{t.journeyTitle}</h2>
                 </div>
                 <div className="progress-box">
                   <span>
-                    <strong>{progress.completed.length}</strong> of{" "}
-                    {LESSON_COUNT} chapters explored
+                    {t.chaptersExplored(
+                      progress.completed.length,
+                      LESSON_COUNT,
+                    )}
                   </span>
                   <div
                     className="progress-track"
                     role="progressbar"
-                    aria-label="Lessons completed"
+                    aria-label={t.progressLabel}
                     aria-valuemin={0}
                     aria-valuemax={LESSON_COUNT}
                     aria-valuenow={progress.completed.length}
@@ -268,22 +268,30 @@ export default function App() {
                     locked = i > progress.completed.length;
                   return (
                     <button
-                      key={item.title}
+                      key={i}
                       className={`lesson-item ${locked ? "locked" : ""} ${complete ? "completed" : ""} ${i === next && !complete ? "current" : ""}`}
                       disabled={locked}
                       onClick={() => openLesson(i)}
-                      aria-label={`${i + 1}. ${item.title}. ${complete ? "Completed, replay" : locked ? "Locked, finish the previous chapter" : "Start lesson"}`}
+                      aria-label={t.lessonAria(
+                        i + 1,
+                        item.title,
+                        complete
+                          ? t.ariaCompleted
+                          : locked
+                            ? t.ariaLocked
+                            : t.ariaStart,
+                      )}
                     >
                       <div className="lesson-top">
                         <span className="chapter-number">0{i + 1}</span>
                         <span className="lesson-state">
                           {complete
-                            ? "✓ EXPLORED"
+                            ? t.badgeExplored
                             : locked
-                              ? "LOCKED"
+                              ? t.badgeLocked
                               : i === next
-                                ? "START HERE"
-                                : "READY"}
+                                ? t.badgeStart
+                                : t.badgeReady}
                         </span>
                       </div>
                       <span className="lesson-illustration" aria-hidden="true">
@@ -293,10 +301,10 @@ export default function App() {
                       <p>{item.subtitle}</p>
                       <span className="lesson-link">
                         {complete
-                          ? "Explore again"
+                          ? t.linkAgain
                           : locked
-                            ? "Up next"
-                            : "Let’s explore"}
+                            ? t.linkUpNext
+                            : t.linkExplore}
                         <span aria-hidden="true">{locked ? "—" : "→"}</span>
                       </span>
                       {complete && (
@@ -312,12 +320,12 @@ export default function App() {
                 ♜
               </div>
               <div>
-                <span className="eyebrow">ROOM TO EXPLORE</span>
-                <h2>A board. A friend. Your move.</h2>
-                <p>Try what you’ve learnt in a friendly game on one device.</p>
+                <span className="eyebrow">{t.freeBannerEyebrow}</span>
+                <h2>{t.freeBannerTitle}</h2>
+                <p>{t.freeBannerText}</p>
               </div>
               <button className="secondary" onClick={() => navigate("free")}>
-                Play with a friend <span aria-hidden="true">↗</span>
+                {t.freeBannerCta} <span aria-hidden="true">↗</span>
               </button>
             </section>
             <PromiseCard />
@@ -326,17 +334,19 @@ export default function App() {
         {view === "lesson" && (
           <section className="lesson-page">
             <button className="back-link" onClick={() => navigate("home")}>
-              ← Back to your path
+              {t.backToPath}
             </button>
             <div className="lesson-page-heading">
               <div>
-                <span className="eyebrow">CHAPTER 0{lesson + 1} OF 06</span>
+                <span className="eyebrow">
+                  {t.chapterOf(lesson + 1, LESSON_COUNT)}
+                </span>
                 <h1>{lessons[lesson].title}</h1>
               </div>
               <span className="step-count">
                 {finished
-                  ? "Chapter explored"
-                  : `Challenge ${step + 1} of ${lessons[lesson].steps.length}`}
+                  ? t.chapterExplored
+                  : t.challengeOf(step + 1, lessons[lesson].steps.length)}
               </span>
             </div>
             {finished ? (
@@ -344,12 +354,12 @@ export default function App() {
                 <div className="completion-mark">
                   <Knight />
                 </div>
-                <span className="eyebrow">A NEW MARK ON YOUR JOURNEY</span>
+                <span className="eyebrow">{t.completionEyebrow}</span>
                 <h2>{lessons[lesson].mark}</h2>
                 <p>
                   {lesson === LESSON_COUNT - 1
-                    ? "You know the pieces, the rules, and your first checkmate. Keep exploring at your own pace."
-                    : "You’ve explored this chapter. Every thoughtful move helps you learn."}
+                    ? t.completionFinal
+                    : t.completionChapter}
                 </p>
                 <div className="completion-actions">
                   {lesson < LESSON_COUNT - 1 ? (
@@ -357,27 +367,27 @@ export default function App() {
                       className="primary"
                       onClick={() => openLesson(lesson + 1)}
                     >
-                      Next chapter →
+                      {t.nextChapter}
                     </button>
                   ) : (
                     <button
                       className="primary"
                       onClick={() => navigate("free")}
                     >
-                      Play a friendly game →
+                      {t.playFriendly}
                     </button>
                   )}
                   <button
                     className="secondary"
                     onClick={() => navigate("home")}
                   >
-                    See your learning path
+                    {t.seeLearningPath}
                   </button>
                   <button
                     className="text-button"
                     onClick={() => openLesson(lesson)}
                   >
-                    Replay chapter
+                    {t.replayChapter}
                   </button>
                 </div>
               </div>
@@ -388,10 +398,12 @@ export default function App() {
                   step={lessons[lesson].steps[step]}
                   onSuccess={() => setSolved(true)}
                   onReset={() => setSolved(false)}
+                  textHidden={textHidden}
+                  onTextHiddenChange={setTextHidden}
                 />
                 {solved && (
                   <div className="continue-bar">
-                    <span>✓ You’ve got it. Ready for the next step?</span>
+                    <span>{t.gotIt}</span>
                     <button
                       className="primary"
                       onClick={() => {
@@ -406,8 +418,8 @@ export default function App() {
                       }}
                     >
                       {step + 1 < lessons[lesson].steps.length
-                        ? "Next challenge"
-                        : "Finish chapter"}{" "}
+                        ? t.nextChallenge
+                        : t.finishChapter}{" "}
                       →
                     </button>
                   </div>
@@ -419,36 +431,33 @@ export default function App() {
         {view === "free" && (
           <section className="lesson-page">
             <button className="back-link" onClick={() => navigate("home")}>
-              ← Back to your path
+              {t.backToPath}
             </button>
             <div className="lesson-page-heading">
               <div>
-                <span className="eyebrow">THE FRIENDLY TABLE</span>
-                <h1>Free play</h1>
+                <span className="eyebrow">{t.freeTableEyebrow}</span>
+                <h1>{t.freePlayTitle}</h1>
               </div>
-              <span className="step-count">Pass & play · No clock</span>
+              <span className="step-count">{t.freePlayMeta}</span>
             </div>
-            <PlayBoard key="free-play" />
+            <PlayBoard
+              key="free-play"
+              textHidden={textHidden}
+              onTextHiddenChange={setTextHidden}
+            />
           </section>
         )}
         {view === "promise" && (
           <section className="promise-page">
-            <span className="eyebrow">MORE THAN A GAME</span>
-            <h1>
-              Every knight starts
-              <br />
-              with a promise.
-            </h1>
-            <p>
-              Chess gives us a place to practise patience, curiosity and
-              kindness. These are the moves that matter most.
-            </p>
+            <span className="eyebrow">{t.promisePageEyebrow}</span>
+            <h1>{t.promisePageTitle}</h1>
+            <p>{t.promisePageText}</p>
             <PromiseCard />
             <button
               className="primary print-button"
               onClick={() => window.print()}
             >
-              Print the Knight’s Promise
+              {t.printPromise}
             </button>
           </section>
         )}
@@ -456,25 +465,22 @@ export default function App() {
       <footer>
         <div>
           <strong>rookie knights.</strong>
-          <span>Made for curious minds. Played with kindness.</span>
+          <span>{t.footerTagline}</span>
         </div>
         <div className="footer-actions">
-          <button onClick={() => navigate("promise")}>Knight’s Promise</button>
+          <button onClick={() => navigate("promise")}>{t.footerPromise}</button>
           <button ref={resetButtonRef} onClick={() => setResetConfirm(true)}>
-            Reset progress
+            {t.resetProgress}
           </button>
         </div>
-        <p>Your learning stays in this browser. No accounts. No tracking.</p>
+        <p>{t.footerPrivacy}</p>
         {resetConfirm && (
           <div
             className="reset-confirm"
             role="group"
-            aria-label="Confirm progress reset"
+            aria-label={t.resetConfirmLabel}
           >
-            <p>
-              Reset all six chapters and earned marks? You can start again from
-              the first chapter.
-            </p>
+            <p>{t.resetConfirmText}</p>
             <button
               className="secondary"
               onClick={() => {
@@ -484,7 +490,7 @@ export default function App() {
                 requestFocus((n) => n + 1);
               }}
             >
-              Yes, reset progress
+              {t.resetYes}
             </button>
             <button
               className="text-button"
@@ -494,11 +500,11 @@ export default function App() {
                 resetButtonRef.current?.focus();
               }}
             >
-              Keep my progress
+              {t.resetKeep}
             </button>
           </div>
         )}
       </footer>
-    </>
+    </LangContext.Provider>
   );
 }

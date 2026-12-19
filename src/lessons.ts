@@ -1,5 +1,7 @@
 import { Chess, type Square } from "chess.js";
 import { moveSafely } from "./chess";
+import { zhLessonText } from "./lessons-zh";
+import type { Lang } from "./strings";
 export type Step = {
   title: string;
   text: string;
@@ -210,6 +212,21 @@ export const lessons: Lesson[] = [
   },
 ];
 export const LESSON_COUNT = lessons.length;
+
+// Same positions and answers in every language; only the words change.
+const zhLessons: Lesson[] = lessons.map((lesson, i) => {
+  const text = zhLessonText[i];
+  return {
+    ...lesson,
+    title: text.title,
+    subtitle: text.subtitle,
+    mark: text.mark,
+    steps: lesson.steps.map((step, j) => ({ ...step, ...text.steps[j] })),
+  };
+});
+export function lessonsFor(lang: Lang): Lesson[] {
+  return lang === "zh" ? zhLessons : lessons;
+}
 
 // Probe a move without changing the live game. chess.js remains the legality authority.
 export function validateChallenge(

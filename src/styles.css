@@ -1336,3 +1336,180 @@ details p {
   min-width: 0;
   min-height: 0;
 }
+
+/* Language switch: names the other language in its own script. */
+.lang-switch {
+  flex: none;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  background: transparent;
+  font-size: 13px;
+  font-weight: 650;
+  color: var(--green);
+}
+@media (min-width: 1001px) {
+  .site-header .header-note + .lang-switch {
+    margin-left: -30px;
+  }
+}
+@media (max-width: 1000px) {
+  .lang-switch {
+    margin-left: auto;
+  }
+}
+@media (max-width: 720px) {
+  .site-header {
+    gap: 12px;
+  }
+  nav {
+    gap: 16px;
+  }
+  nav button > span[aria-hidden="true"] {
+    display: none;
+  }
+  .lang-switch {
+    min-width: 40px;
+    padding: 0 8px;
+  }
+}
+/* The switch shares the narrow header with the brand and two nav items. */
+@media (max-width: 400px) {
+  .site-header {
+    padding: 0 16px;
+    gap: 10px;
+  }
+  .brand {
+    font-size: 19px;
+  }
+  .brand svg {
+    width: 24px;
+    height: 38px;
+  }
+  nav {
+    gap: 14px;
+  }
+  .lang-switch {
+    min-width: 38px;
+    padding: 0 6px;
+    font-size: 12px;
+  }
+}
+@media print {
+  .lang-switch {
+    display: none;
+  }
+}
+
+/* Simplified Chinese: CJK fonts after the Latin ones so coordinates keep their look,
+   no negative tracking (it crowds characters), no faux italics, a little more leading. */
+:root:lang(zh) {
+  font-family:
+    "Avenir Next", Avenir, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei",
+    "Noto Sans CJK SC", "Noto Sans SC", "Source Han Sans SC", sans-serif;
+}
+:lang(zh) .art-note,
+:lang(zh) .chapter-number,
+:lang(zh) .promise h2,
+:lang(zh) .promise-seal small,
+:lang(zh) .completion h2 {
+  font-family:
+    Georgia, "Songti SC", "STSong", "Noto Serif CJK SC", "Noto Serif SC",
+    "Source Han Serif SC", serif;
+}
+:lang(zh) h1,
+:lang(zh) h2,
+:lang(zh) h3,
+:lang(zh) p,
+:lang(zh) .progress-box {
+  letter-spacing: 0;
+}
+:lang(zh) .hero h1 {
+  line-height: 1.22;
+}
+:lang(zh) .hero h1 em,
+:lang(zh) .art-note {
+  font-style: normal;
+}
+:lang(zh) .hero h1 em {
+  font-family: inherit;
+  font-weight: 750;
+}
+:lang(zh) .lesson-page h1,
+:lang(zh) .promise-page > h1 {
+  line-height: 1.25;
+}
+@media (max-width: 340px) {
+  .brand > span {
+    display: none;
+  }
+}
+
+/* Tablet portrait (e.g. iPad): side-by-side squeezes the board to ~40px squares.
+   Stack into one centred column instead, sized so feedback stays visible below the board. */
+@media (min-width: 721px) and (max-width: 1100px) and (orientation: portrait) {
+  .lesson-page {
+    --column: min(640px, calc(100svh - 320px));
+  }
+  .play-layout {
+    grid-template-columns: minmax(0, var(--column));
+    grid-template-areas: "intro" "board" "tools";
+    grid-template-rows: auto;
+    justify-content: center;
+    row-gap: 26px;
+  }
+  .play-layout > .board-wrap {
+    max-width: none;
+  }
+  .challenge-intro,
+  .play-tools {
+    padding: 0;
+  }
+  .challenge-intro .task {
+    margin-bottom: 0;
+  }
+  .piece {
+    font-size: clamp(40px, 7.6vw, 60px);
+  }
+  .continue-bar {
+    max-width: var(--column);
+    margin-left: auto;
+    margin-right: auto;
+  }
+}
+
+/* Collapse the explanations to keep the board in view; the task always stays. */
+.text-toggle {
+  float: right;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  margin: -12px -5px 0 12px;
+  padding: 0 5px;
+  border: 0;
+  background: none;
+  color: var(--green);
+  font-size: 13px;
+  font-weight: 650;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.challenge-intro::after {
+  content: "";
+  display: block;
+  clear: both;
+}
+.challenge-intro.text-hidden .task {
+  margin-top: 0;
+}
+[hidden] {
+  display: none !important;
+}
+@media print {
+  .text-toggle {
+    display: none;
+  }
+}

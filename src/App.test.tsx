@@ -225,3 +225,25 @@ it("reports a drawn mini-game without awarding completion and allows retry", () 
   fireEvent.click(screen.getByRole("button", { name: "Retry challenge" }));
   expect(screen.getByRole("button", { name: "f4, White queen" })).toBeVisible();
 });
+
+it("collapses explanations while keeping the task, and remembers it across challenges and free play", () => {
+  render(<App />);
+  fireEvent.click(
+    screen.getByRole("button", { name: /Let’s make your first move/ }),
+  );
+  const toggle = screen.getByRole("button", { name: "Hide explanation" });
+  expect(toggle).toHaveAttribute("aria-expanded", "true");
+  fireEvent.click(toggle);
+  expect(toggle).toHaveAccessibleName("Show explanation");
+  expect(toggle).toHaveAttribute("aria-expanded", "false");
+  expect(screen.queryByText(/The board has 8 rows/)).not.toBeVisible();
+  expect(screen.getByText("Find the light square h1.")).toBeVisible();
+  fireEvent.click(screen.getByRole("button", { name: "h1, empty" }));
+  fireEvent.click(screen.getByRole("button", { name: /Next challenge/ }));
+  expect(screen.queryByText(/Files are columns/)).not.toBeVisible();
+  expect(screen.getByText("Find the square e4.")).toBeVisible();
+  fireEvent.click(screen.getAllByRole("button", { name: /Free play/ })[0]);
+  expect(screen.queryByText(/Choose a colour each/)).not.toBeVisible();
+  fireEvent.click(screen.getByRole("button", { name: "Show explanation" }));
+  expect(screen.getByText(/Choose a colour each/)).toBeVisible();
+});

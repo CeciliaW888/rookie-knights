@@ -4,7 +4,7 @@
 
 Play in your browser. No installation or account needed.
 
-A complete local-first introduction to chess for children aged 7–12. Six guided chapters take a learner from finding a square to delivering a legal checkmate. A quiet, editorial chess-club identity uses warm paper, charcoal, green, custom SVG artwork and local system fonts.
+A complete local-first introduction to chess for children aged 7–12, in English and Simplified Chinese (简体中文). Six guided chapters take a learner from finding a square to delivering a legal checkmate. A quiet, editorial chess-club identity uses warm paper, charcoal, green, custom SVG artwork and local system fonts.
 
 ## Run locally
 
@@ -33,7 +33,7 @@ npx playwright install chromium
 npm run smoke
 ```
 
-The deterministic Playwright suite builds and serves the production app on port 4173. It runs at desktop (1440px), tablet (820px) and mobile (390px), completes every chapter, checks persisted progress after reload, plays a legal checkmate in free play, undoes a move, resets progress, and checks keyboard interaction and retry behaviour. It also checks horizontal overflow and browser errors. Screenshots are written to the ignored `test-results/` directory. Browser downloads are development tools; they are not included in the app.
+The deterministic Playwright suite builds and serves the production app on port 4173. It runs at desktop (1440px), tablet (820px) and mobile (390px), completes every chapter, runs a Chinese-language journey (switch, lesson, reload, free play), checks persisted progress after reload, plays a legal checkmate in free play, undoes a move, resets progress, and checks keyboard interaction and retry behaviour. It also checks horizontal overflow and browser errors. Screenshots are written to the ignored `test-results/` directory. Browser downloads are development tools; they are not included in the app.
 
 ## Features
 
@@ -44,14 +44,20 @@ The deterministic Playwright suite builds and serves the production app on port 
 - Full legal two-player pass-and-play with turns, check, checkmate, stalemate, repetition, insufficient material, the 50-move rule, castling, en passant, all four promotion choices, undo and confirmed new game.
 - Click/tap and keyboard-operable board: one square is in the Tab sequence, arrow keys explore without wrapping at edges, Home/End move along a rank, Control+Home/End reach board corners, and Enter/Space selects. Tab leaves the board; re-entry returns to the last focused square. Every square has coordinates and piece information in its accessible name.
 - Distinct outlines, target dots/rings, dashed last-move borders, and check/correct/incorrect symbols supplement colour. Status feedback is announced live.
+- A "Hide explanation" toggle on every challenge and in free play collapses the explanations, board key and notes so the board stays in view. The task line always stays visible, and the choice lasts for the visit.
+- Tablet portrait (e.g. iPad) stacks the challenge, board and feedback in one centred column with a board up to 640px (about 79px squares), instead of squeezing it beside the text. Landscape keeps the side-by-side layout.
 - Responsive desktop, tablet and narrow mobile layouts, visible focus styles, skip link, semantic headings and reduced-motion support.
 - On-screen and printable Knight’s Promise.
+- English and Simplified Chinese. The header switch (中文 / EN) changes every screen, lesson, hint, feedback message, game status and screen-reader label without losing your place: a half-solved challenge stays solved and its feedback re-renders in the new language. First visits follow the browser language; the choice is then remembered. Chinese uses the standard piece names 王 后 车 象 马 兵, keeps a–h / 1–8 coordinates, and gets CJK font fallbacks and adjusted heading spacing.
 - Local progress persistence, confirmed reset, corrupt/unavailable storage messaging and an application error boundary.
 
 ## Architecture
 
-- `src/App.tsx`: navigation, learning map, progress ownership, chapter completion and promise.
-- `src/lessons.ts`: declarative chapter and challenge data, initial FEN positions and challenge validation.
+- `src/App.tsx`: navigation, learning map, progress ownership, language state, chapter completion and promise.
+- `src/lessons.ts`: declarative chapter and challenge data, initial FEN positions and challenge validation. `lessonsFor(lang)` overlays translated text on the same positions and answers.
+- `src/lessons-zh.ts`: Simplified Chinese lesson text, in the same order as `lessons.ts`.
+- `src/strings.tsx`: every interface string for English and Chinese, type-checked so neither language can miss a key.
+- `src/language.ts`: language context, browser-language detection and saved preference.
 - `src/components/Board.tsx`: shared 8×8 board rendering, annotations and keyboard focus movement. White is always at the bottom, a1 is dark and h1 is light.
 - `src/components/PlayBoard.tsx`: shared challenge/free-play controller, selection, legal targets, promotion, feedback, reset and undo.
 - `src/chess.ts`: chess.js adapters for legal moves and terminal status descriptions. chess.js is the single authority for move legality; invalid moves never alter the position.
@@ -64,11 +70,11 @@ Runtime dependencies are limited to React, React DOM and chess.js. Vite/TypeScri
 
 ## Privacy and storage
 
-The app makes no application network requests and has no backend, analytics, advertising, chat, purchases or personal-data collection. Assets are served by the host itself. Only completed chapter IDs are stored, under `rookie-knights-progress-v1` in localStorage. The reset control replaces that record with an empty progress list and does not touch other sites’ or apps’ storage. If storage is blocked or full, learning remains available in memory with a clear notice.
+The app makes no application network requests and has no backend, analytics, advertising, chat, purchases or personal-data collection. Assets are served by the host itself. Only completed chapter IDs are stored, under `rookie-knights-progress-v1` in localStorage, plus the chosen language (`en` or `zh`) under `rookie-knights-language-v1`. The reset control replaces that record with an empty progress list and does not touch other sites’ or apps’ storage. If storage is blocked or full, learning remains available in memory with a clear notice.
 
 ## First-release limits
 
-- English only, with Australian spelling. No account synchronisation or cross-device progress.
+- English (Australian spelling) and Simplified Chinese only. No Traditional Chinese yet; Taiwan and Hong Kong browsers get Simplified Chinese. No account synchronisation or cross-device progress.
 - Chapter progress saves on “Finish chapter”; partial challenge progress and free-play games are not saved. Leaving a game or refreshing starts a fresh board.
 - Free play requires two people on one device; it has no AI, clock or online opponent. The mini-game’s simple automatic legal reply is a teaching aid, not a chess engine.
 - The mini-game starts from a small endgame, not a complete opening. The lessons introduce the core moves; special moves are available in free play and explained in its reminders.

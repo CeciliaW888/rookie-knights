@@ -1,6 +1,8 @@
 import React from "react";
 import ReactDOM from "react-dom/client";
 import App from "./App";
+import { initialLang } from "./language";
+import { strings } from "./strings";
 import "./styles.css";
 class ErrorBoundary extends React.Component<
   { children: React.ReactNode },
@@ -11,15 +13,13 @@ class ErrorBoundary extends React.Component<
     return { failed: true };
   }
   render() {
+    const t = strings[initialLang()];
     return this.state.failed ? (
       <main className="error-page">
-        <h1>Let’s set the board again.</h1>
-        <p>
-          Something interrupted the game. Your saved chapter progress is still
-          in this browser.
-        </p>
+        <h1>{t.errorTitle}</h1>
+        <p>{t.errorText}</p>
         <button onClick={() => window.location.reload()}>
-          Reload Rookie Knights
+          {t.errorReload}
         </button>
       </main>
     ) : (
